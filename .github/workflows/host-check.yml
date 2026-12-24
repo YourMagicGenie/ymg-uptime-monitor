@@ -1,12 +1,13 @@
 name: Host check
 
-# Hourly uptime and certificate-expiry check for the public YMG hosts.
+# Uptime and certificate-expiry check for the public YMG hosts, once a
+# day at 06:17 UTC. GitHub may start it late or skip a day (see README.md).
 # A failing scheduled run emails the person who last changed the cron line
 # below (GitHub's "Actions: failed workflows" notification). See RUNBOOK.md.
 
 on:
   schedule:
-    - cron: "17 * * * *"
+    - cron: "17 6 * * *"
   workflow_dispatch:
     inputs:
       min_days:

@@ -1,4 +1,5 @@
 import calendar
+import threading
 import unittest
 from urllib.parse import urlsplit
 from unittest import mock
@@ -99,11 +100,40 @@ class MainTests(unittest.TestCase):
         self.assertIn("| b | **FAIL** | 502 |", output)
         self.assertIn("::error title=b::HTTP status 502", output)
 
-    def test_url_list_covers_seven_distinct_https_hosts(self):
+    def test_urls_are_checked_at_the_same_time(self):
+        # One at a time, a zone-wide outage would outlast the job's timeout.
+        # The barrier only opens once every check is running.
+        urls = [f"u{n}" for n in range(len(check_hosts.URLS))]
+        barrier = threading.Barrier(len(urls), timeout=5)
+
+        def fake_check(url, min_days):
+            barrier.wait()
+            return Result(url, status=200, days_left=60, problems=[])
+
+        with mock.patch.object(check_hosts, "check", side_effect=fake_check), \
+             mock.patch.dict("os.environ", {}, clear=True), \
+             mock.patch("builtins.print") as printed:
+            code = check_hosts.main(urls)
+        self.assertEqual(code, 0)
+        table = printed.call_args_list[0].args[0]
+        rows = [line.split(" | ")[0] for line in table.splitlines()
+                if line.startswith("| u")]
+        self.assertEqual(rows, [f"| {u}" for u in urls])  # list order kept
+
+
+class UrlListTests(unittest.TestCase):
+    def test_urls_are_distinct_https_hosts(self):
         hosts = {urlsplit(u).hostname for u in check_hosts.URLS}
-        self.assertEqual(len(check_hosts.URLS), 7)
-        self.assertEqual(len(hosts), 7)
+        self.assertEqual(len(hosts), len(check_hosts.URLS))
         self.assertTrue(all(u.startswith("https://") for u in check_hosts.URLS))
+
+    def test_oligocrystal_is_covered(self):
+        self.assertIn("https://oligocrystal.ymgconsultingservices.com/",
+                      check_hosts.URLS)
+
+    def test_every_expected_answer_belongs_to_a_checked_url(self):
+        # A mistyped key would silently fall back to the 2xx/3xx rule.
+        self.assertLessEqual(set(check_hosts.EXPECTED), set(check_hosts.URLS))
 
 
 if __name__ == "__main__":
