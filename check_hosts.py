@@ -12,7 +12,9 @@ A URL fails when:
     EXPECTED names a different healthy answer for that URL.
 
 A failing URL is retried once after a short pause, so one dropped packet
-does not page anyone. Exit code 1 means at least one URL failed.
+does not page anyone. All URLs are checked at the same time, so the run still
+finishes and reports when every host is timing out. Exit code 1 means at least
+one URL failed.
 """
 
 from __future__ import annotations
@@ -24,9 +26,10 @@ import socket
 import ssl
 import sys
 import time
-from urllib.parse import urlsplit
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import datetime, timezone
+from urllib.parse import urlsplit
 
 # One URL per public host. dnd and portoaperto redirect "/" to their app, so
 # the app path itself is checked: a healthy redirect can hide a broken app.
@@ -38,11 +41,12 @@ URLS = [
     "https://events.ymgconsultingservices.com/",
     "https://portoaperto.ymgconsultingservices.com/genova",
     "https://dnd.ymgconsultingservices.com/dnd-character-builder/",
+    "https://oligocrystal.ymgconsultingservices.com/",
 ]
 
 # URLs whose healthy answer is not 2xx/3xx: (exact status, text the body must
 # contain). The D&D builder sits behind a riddle gate that answers locked
-# visitors with 401 and the riddle page, by design (worker/gate.js).
+# visitors with 401 and the riddle page, by design.
 EXPECTED = {
     "https://dnd.ymgconsultingservices.com/dnd-character-builder/":
         (401, "<title>The Genie's Riddle</title>"),
@@ -169,7 +173,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("urls", nargs="*", help="override the URL list")
     args = parser.parse_args(argv)
 
-    results = [check(u, args.min_days) for u in (args.urls or URLS)]
+    urls = args.urls or URLS
+    with ThreadPoolExecutor(max_workers=len(urls)) as pool:
+        results = list(pool.map(lambda u: check(u, args.min_days), urls))
     table = summary_table(results, args.min_days)
     print(table)
 
