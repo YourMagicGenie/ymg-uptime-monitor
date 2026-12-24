@@ -1,6 +1,6 @@
 # YMG uptime monitor
 
-A recurring check of the public YMG Consulting Services websites. For each host it
+A daily check of the public YMG Consulting Services websites. For each host it
 checks that:
 
 - the site answers over HTTPS with the expected status;
@@ -14,10 +14,9 @@ It runs on GitHub Actions (`.github/workflows/host-check.yml`) and uses only the
 Python standard library. It needs no secrets and only reads public pages. The repo is public
 so the runs don't use the private-repo Actions minutes.
 
-It is scheduled hourly, but GitHub delays and skips scheduled runs. From
-20 November to 24 December 2026 a run came about every 8 hours (median), and the
-longest gap was 26 hours. It catches expiring certificates and long outages. It
-can miss a short outage completely.
+It is scheduled once a day at 06:17 UTC, but GitHub can start scheduled runs hours
+late or skip them. It catches expiring certificates and long outages. It can miss
+an outage that starts and ends between two runs.
 
 ```bash
 python check_hosts.py            # check every host

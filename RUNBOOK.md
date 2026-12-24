@@ -1,8 +1,8 @@
 # Runbook: a host check failed
 
-The **Host check** workflow is scheduled every hour at :17, but GitHub often
-skips runs, so expect one every few hours. The site may have been down for hours
-before the email, and no email doesn't prove every site is up. A failed
+The **Host check** workflow is scheduled once a day at 06:17 UTC, but GitHub
+can start it late or skip it. The site may have been down for a day or more before
+the email, and no email doesn't prove every site is up. A failed
 scheduled run emails the repo owner. Open the run: the summary table and the red
 annotations name each failing URL and the reason. Every failure was retried
 once 15 seconds later, so it is not a single dropped packet.
